@@ -43,9 +43,10 @@ public class EventHandler implements IHandler {
         int pageSize = Math.clamp(ctx.queryParamAsClass("pageSize", Integer.class).getOrDefault(20), 1, maxPageSize);
         EventCategory category = parseCategory(ctx.queryParam("category"));
         LocalDate startDate = parseDate(ctx.queryParam("startDate"));
-
+        LocalDate endDate = parseDate(ctx.queryParam("endDate"));
         ctx.status(HttpStatus.OK).json(eventService.getAllEventsBySearchAndFilter(
-                ctx.queryParam("search"), category, startDate, ctx.queryParam("postalCode"), page, pageSize, ctx.queryParam("city")));
+                ctx.queryParam("search"), category, startDate, ctx.queryParam("postalCode"), page, pageSize, ctx.queryParam("city"), endDate
+        ));
     }
 
     public void getMyEvents(Context ctx) {

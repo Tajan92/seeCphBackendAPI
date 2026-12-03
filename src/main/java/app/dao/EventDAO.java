@@ -27,16 +27,16 @@ public class EventDAO extends GenericDAO<Event> {
             }
     }
 
-    public List<Event> searchAndFilterEvent(String search, EventCategory category, LocalDate startDate, String postalCode, int page, int pageSize, String city) {
+    public List<Event> searchAndFilterEvent(String search, EventCategory category, LocalDate startDate, String postalCode, int page, int pageSize, String city, LocalDate endDate) {
         try (EntityManager em = emf.createEntityManager()) {
             if (!readDistinctCategoriesInDb().contains(category)) {
                 category = null;
             }
             StringBuilder jpql = new StringBuilder("SELECT e FROM Event e LEFT JOIN e.location l WHERE 1=1");
-            jpql.append(searchFilter(search, category, startDate, postalCode, city));
+            jpql.append(searchFilter(search, category, startDate, postalCode, city, endDate));
 
             TypedQuery<Event> query = em.createQuery(jpql.toString(), Event.class);
-            setFilters(query, search, category, startDate, postalCode, city);
+            setFilters(query, search, category, startDate, postalCode, city, endDate);
             query.setFirstResult(page * pageSize);
             query.setMaxResults(pageSize);
             return query.getResultList();
@@ -65,10 +65,11 @@ public class EventDAO extends GenericDAO<Event> {
         }
     }
 
-    private String searchFilter(String search, EventCategory category, LocalDate startDate, String postalCode, String city) {
+    private String searchFilter(String search, EventCategory category, LocalDate startDate, String postalCode, String city, LocalDate endDate) {
         StringBuilder jpql = new StringBuilder();
         if (category != null) jpql.append(" AND e.category = :category");
         if (startDate != null) jpql.append(" AND e.startDate >= :startDate");
+        if (endDate != null) jpql.append(" AND e.startDate <= :endDate");
         if (postalCode != null && !postalCode.isBlank()) jpql.append(" AND l.postalCode = :postalCode");
         if (city != null && !city.isBlank()) jpql.append(" AND LOWER(l.city) = :city");
         if (search != null && !search.isBlank()) jpql.append(" AND (LOWER(e.title) LIKE :search"
@@ -80,9 +81,10 @@ public class EventDAO extends GenericDAO<Event> {
         return jpql.toString();
     }
 
-    private void setFilters(Query query, String search, EventCategory category, LocalDate startDate, String postalCode, String city) {
+    private void setFilters(Query query, String search, EventCategory category, LocalDate startDate, String postalCode, String city, LocalDate endDate) {
         if (category != null) query.setParameter("category", category);
         if (startDate != null) query.setParameter("startDate", startDate);
+        if (endDate != null) query.setParameter("endDate", endDate);
         if (postalCode != null && !postalCode.isBlank()) query.setParameter("postalCode", postalCode.trim());
         if (search != null && !search.isBlank()) query.setParameter("search", "%" + search.trim().toLowerCase() + "%");
         if (city != null && !city.isBlank()) query.setParameter("city", city.trim().toLowerCase());
