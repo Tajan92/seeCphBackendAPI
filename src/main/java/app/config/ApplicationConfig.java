@@ -77,7 +77,7 @@ public class ApplicationConfig implements EndpointGroup {
         config.router.apiBuilder(this);
         config.bundledPlugins.enableCors(cors -> {
             cors.addRule(rule -> {
-                rule.allowHost("http://localhost:5173", "https://www.seecph.theisrud.dk");
+                rule.allowHost("http://localhost:5173", "https://www.cph.theisrud.dk");
             });
         });
         config.staticFiles.add(staticFiles -> {
