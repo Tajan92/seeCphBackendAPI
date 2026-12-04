@@ -5,5 +5,6 @@ public enum SourceProvider {
     API_TICKETMASTER,
     SCRAPPING,
     ORGANIZER,
-    ADMIN
+    ADMIN,
+    API_BILLETTO
 }

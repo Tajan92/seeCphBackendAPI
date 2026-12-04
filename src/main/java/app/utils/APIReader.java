@@ -1,5 +1,6 @@
 package app.utils;
 
+import app.dto.billetto.BillettoDTO;
 import app.dto.ticketMaster.TicketMasterDTO;
 import app.entities.Event;
 import app.exceptions.ApiException;
@@ -29,7 +30,54 @@ public class APIReader {
     private final String ticketMasterApiKey = System.getenv("TICKETMASTER_API_KEY");
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private static final String BILLETTO_URL = "https://billetto.dk/api/v3/public/events?limit=%d";
+    private static final int BILLETTO_PAGE_SIZE = 100;
+    private static final int BILLETTO_MAX_PAGES = 10;
+    // Format: "<key id>:<secret>" from your Billetto organiser account (Developer settings)
+    private final String billettoApiKeypair = System.getenv("BILLETTO_API_KEYPAIR");
 
+    // ===== BILLETTO =====
+    public List<BillettoDTO> getApiAsBillettoDTO() {
+        // Missing key: skip Billetto instead of failing, so the Ticketmaster sync still runs
+        if (billettoApiKeypair == null || billettoApiKeypair.isBlank()) {
+            log.warn("BILLETTO_API_KEYPAIR is not configured, skipping Billetto");
+            return List.of();
+        }
+
+        List<BillettoDTO> pages = new ArrayList<>();
+        String url = String.format(BILLETTO_URL, BILLETTO_PAGE_SIZE);
+        try {
+            for (int i = 0; i < BILLETTO_MAX_PAGES && url != null; i++) {
+                if (i > 0) Thread.sleep(250);
+                BillettoDTO page = objectMapper.readValue(fetchBillettoPage(url), BillettoDTO.class);
+                pages.add(page);
+                // TO VERIFY: Billetto's pagination field names (see BillettoDTO)
+                url = Boolean.TRUE.equals(page.hasMore()) ? page.next() : null;
+            }
+        } catch (IOException e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY.getCode(), "Failed to fetch Billetto API", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR.getCode(), "Billetto thread was interrupted", e);
+        }
+        return pages;
+    }
+
+    private String fetchBillettoPage(String url) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(20))
+                .header("Api-Keypair", billettoApiKeypair)
+                .header("Accept", "application/json")
+                .GET()
+                .build();
+
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != HttpStatus.OK.getCode()) {
+            throw new IOException("Billetto returned status " + response.statusCode());
+        }
+        return response.body();
+    }
     // ===== TICKETMASTER =====
     public List<TicketMasterDTO> getApiAsTmDTO() {
         if (ticketMasterApiKey == null || ticketMasterApiKey.isBlank()) {

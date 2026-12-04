@@ -16,15 +16,14 @@ public class EventDAO extends GenericDAO<Event> {
         super(emf, Event.class, Event.class.getSimpleName());
     }
 
-    public List<Event> readAllTmEvents() {
-            try (EntityManager em = emf.createEntityManager()) {
-                String jpql = "SELECT e FROM Event e WHERE e.sourceProvider = :provider";
-                return em.createQuery(jpql, Event.class)
-                    .setParameter("provider", SourceProvider.API_TICKETMASTER)
+    public List<Event> readAllBySource(SourceProvider provider) {
+        try (EntityManager em = emf.createEntityManager()) {
+            return em.createQuery("SELECT e FROM Event e WHERE e.sourceProvider = :provider", Event.class)
+                    .setParameter("provider", provider)
                     .getResultList();
-            } catch (PersistenceException e) {
-                throw new DatabaseException("Reading all TicketMaster events failed", e);
-            }
+        } catch (PersistenceException e) {
+            throw new DatabaseException("Reading " + provider + " events failed", e);
+        }
     }
 
     public List<Event> searchAndFilterEvent(String search, EventCategory category, LocalDate startDate, String postalCode, int page, int pageSize, String city, LocalDate endDate) {

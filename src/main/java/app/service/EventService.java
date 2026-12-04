@@ -3,6 +3,7 @@ package app.service;
 import app.config.AppConstants;
 import app.dao.EventDAO;
 import app.dao.UserDAO;
+import app.dto.billetto.BillettoDTO;
 import app.dto.event.EventDTOResponse;
 import app.dto.event.EventDTORequest;
 import app.dto.ticketMaster.TicketMasterDTO;
@@ -17,7 +18,7 @@ import app.enums.SourceProvider;
 import app.enums.UserRole;
 import app.exceptions.ConflictException;
 import app.exceptions.SecurityValidationException;
-import app.exceptions.SyncException;
+import app.mapper.BillettoConverter;
 import app.mapper.EventConverter;
 import app.mapper.TicketMasterConverter;
 import app.utils.APIReader;
@@ -45,12 +46,14 @@ public class EventService {
     private final EventConverter eventConverter;
     private int counter;
     private final AtomicBoolean syncRunning = new AtomicBoolean(false);
+    private final BillettoConverter billettoConverter;
 
     public EventService(EventDAO eventDAO, AddressService addressService, UserDAO userDAO) {
         this.eventDAO = eventDAO;
         this.addressService = addressService;
         this.apiReader = new APIReader();
         this.converter = new TicketMasterConverter();
+        this.billettoConverter = new BillettoConverter();
         this.eventConverter = new EventConverter();
         this.userDAO = userDAO;
     }
@@ -148,28 +151,23 @@ public class EventService {
 
     public void syncEvents() {
         if (!syncRunning.compareAndSet(false, true)) {
-            throw new ConflictException("Ticketmaster sync is already running");
+            throw new ConflictException("Sync is already running");
         }
         CompletableFuture.runAsync(() -> {
-            try (ExecutorService executorService = Executors.newFixedThreadPool(1)) { // NB! only 1 thread
-                // Fetch from API
-                Future<List<Event>> futures = executorService.submit(this::fetchTmEvents);
+            try (ExecutorService executorService = Executors.newFixedThreadPool(2)) {
+                // Fetch from both APIs at the same time
+                Future<List<Event>> tmFuture = executorService.submit(this::fetchTmEvents);
+                Future<List<Event>> billettoFuture = executorService.submit(this::fetchBillettoEvents);
 
-                // Save to database
-                saveTmEventsToDB(futures.get());
+                // Save one source at a time. If one fails, the other is still saved.
+                saveSource(tmFuture, SourceProvider.API_TICKETMASTER);
+                saveSource(billettoFuture, SourceProvider.API_BILLETTO);
 
-                // Delete expired events
                 runDeleteExpiredEventsSync();
-
                 log.info("Background sync completed successfully.");
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                log.error("Synchronization was interrupted", e);
-            } catch (ExecutionException e) {
-                log.error("Synchronization failed", e.getCause());
             } catch (Exception e) {
                 log.error("Error during background sync", e);
-            }finally {
+            } finally {
                 syncRunning.set(false);
             }
         });
@@ -234,7 +232,7 @@ public class EventService {
     }
 
     private void saveTmEventsToDB(List<Event> events) {
-        Map<String, Event> existingTmEvents = eventDAO.readAllTmEvents().stream()
+        Map<String, Event> existingTmEvents = eventDAO.readAllBySource(SourceProvider.API_TICKETMASTER).stream()
                 .filter(e -> e.getApiEventId() != null)
                 .collect(Collectors.toMap(Event::getApiEventId, e -> e, (a, b) -> a));
 
@@ -257,7 +255,7 @@ public class EventService {
                     existingTmEvents.put(event.getApiEventId(), event);
                     created++;
                 } else {
-                    copyTicketmasterFields(event, existing);
+                    copyApiFields(event, existing);
                     existing.setDescription(checkForDescription(existing, maxCount));
                     eventDAO.update(existing);
                     updated++;
@@ -283,7 +281,7 @@ public class EventService {
         return input.useDefaultImage() ? AppConstants.DEFAULT_IMAGE_URL : input.primaryImageUrl();
     }
 
-    private void copyTicketmasterFields(Event from, Event to) {
+    private void copyApiFields(Event from, Event to) {
         to.setTitle(from.getTitle());
         to.setPrice(from.getPrice());
         to.setStartDate(from.getStartDate());
@@ -317,5 +315,62 @@ public class EventService {
             description = event.getDescription();
         }
         return description;
+    }
+
+    private void saveSource(Future<List<Event>> future, SourceProvider provider) {
+        try {
+            saveApiEventsToDB(future.get(), provider);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.error("{} sync was interrupted", provider, e);
+        } catch (ExecutionException e) {
+            log.error("Fetching {} events failed", provider, e.getCause());
+        }
+    }
+
+    // --- new fetch method, same shape as fetchTmEvents ---
+    private List<Event> fetchBillettoEvents() {
+        List<Event> events = new ArrayList<>();
+        for (BillettoDTO dto : apiReader.getApiAsBillettoDTO()) {
+            events.addAll(billettoConverter.billettoDtoToEvents(dto));
+        }
+        return events;
+    }
+
+    private void saveApiEventsToDB(List<Event> events, SourceProvider provider) {
+        Map<String, Event> existingEvents = eventDAO.readAllBySource(provider).stream()
+                .filter(e -> e.getApiEventId() != null)
+                .collect(Collectors.toMap(Event::getApiEventId, e -> e, (a, b) -> a));
+
+        counter = 0;
+        int maxCount = 15;
+        int created = 0;
+        int updated = 0;
+        int failed = 0;
+
+        for (Event event : events) {
+            try {
+                Address a = event.getLocation();
+                if (a != null) {
+                    event.setLocation(addressService.createOrFindAddress(a.getPostalCode(), a.getCity(), a.getAddress()));
+                }
+                Event existing = existingEvents.get(event.getApiEventId());
+                if (existing == null) {
+                    event.setDescription(checkForDescription(event, maxCount));
+                    eventDAO.create(event);
+                    existingEvents.put(event.getApiEventId(), event);
+                    created++;
+                } else {
+                    copyApiFields(event, existing);
+                    existing.setDescription(checkForDescription(existing, maxCount));
+                    eventDAO.update(existing);
+                    updated++;
+                }
+            } catch (Exception e) {
+                failed++;
+                log.warn("Sync failed for {} event {}: {}", provider, event.getApiEventId(), e.getMessage());
+            }
+        }
+        log.info("{} sync done: {} created, {} updated, {} failed", provider, created, updated, failed);
     }
 }
