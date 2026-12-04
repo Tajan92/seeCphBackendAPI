@@ -4,8 +4,8 @@ import app.config.AppConstants;
 import app.dao.EventDAO;
 import app.dao.UserDAO;
 import app.dto.billetto.BillettoDTO;
-import app.dto.event.EventDTOResponse;
 import app.dto.event.EventDTORequest;
+import app.dto.event.EventDTOResponse;
 import app.dto.ticketMaster.TicketMasterDTO;
 import app.dto.user.UserDTOResponse;
 import app.entities.Address;
@@ -25,7 +25,6 @@ import app.utils.APIReader;
 import app.utils.DefaultDescription;
 import app.utils.GeoUtil;
 import io.javalin.http.HttpStatus;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDate;
@@ -36,27 +35,33 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 @Slf4j
-@Getter
 public class EventService {
+    private static final int HIGHLIGHT_COUNT = 9;
+    private static final int HIGHLIGHT_DAYS = 14;
+    private static final int MAX_AI_DESCRIPTIONS_PER_SYNC = 15;
+    private static final int DAYS_TO_KEEP_PAST_EVENTS = 3;
+
     private final EventDAO eventDAO;
     private final UserDAO userDAO;
     private final AddressService addressService;
     private final APIReader apiReader;
-    private final TicketMasterConverter converter;
-    private final EventConverter eventConverter;
-    private int counter;
-    private final AtomicBoolean syncRunning = new AtomicBoolean(false);
+    private final TicketMasterConverter ticketMasterConverter;
     private final BillettoConverter billettoConverter;
+    private final EventConverter eventConverter;
+    private final AtomicBoolean syncRunning = new AtomicBoolean(false);
+    private int aiDescriptionCounter;
 
     public EventService(EventDAO eventDAO, AddressService addressService, UserDAO userDAO) {
         this.eventDAO = eventDAO;
         this.addressService = addressService;
+        this.userDAO = userDAO;
         this.apiReader = new APIReader();
-        this.converter = new TicketMasterConverter();
+        this.ticketMasterConverter = new TicketMasterConverter();
         this.billettoConverter = new BillettoConverter();
         this.eventConverter = new EventConverter();
-        this.userDAO = userDAO;
     }
+
+    // ===================== CRUD =====================
 
     public EventDTOResponse create(EventDTORequest input, int userId) {
         User user = userDAO.readById(userId);
@@ -119,28 +124,27 @@ public class EventService {
     }
 
     public List<EventDTOResponse> getByUserId(int id) {
-        List<Event> event = eventDAO.readEventsByUserId(id);
-        return eventConverter.convertEntityListToDTOList(event);
+        return eventConverter.convertEntityListToDTOList(eventDAO.readEventsByUserId(id));
     }
 
     public List<EventDTOResponse> getAll() {
         List<Event> events = eventDAO.readAll();
-        if (events == null) {
-            return List.of();
-        }
-        return eventConverter.convertEntityListToDTOList(events);
+        return events == null ? List.of() : eventConverter.convertEntityListToDTOList(events);
     }
 
-    public List<EventDTOResponse> getAllEventsBySearchAndFilter(String search, EventCategory category, LocalDate startDate, String postalCode, int page, int pageSize, String city, LocalDate endDate) {
+    public List<EventDTOResponse> getAllEventsBySearchAndFilter(String search, EventCategory category, LocalDate startDate,
+                                                                String postalCode, int page, int pageSize,
+                                                                String city, LocalDate endDate) {
         List<Event> events = eventDAO.searchAndFilterEvent(search, category, startDate, postalCode, page, pageSize, city, endDate);
-        if (events == null) {
-            return List.of();
-        }
-        return eventConverter.convertEntityListToDTOList(events);
+        return events == null ? List.of() : eventConverter.convertEntityListToDTOList(events);
     }
 
     public List<EventCategory> getAllActiveEventCategories() {
         return eventDAO.readDistinctCategoriesInDb();
+    }
+
+    public List<String> getAllActiveAreas() {
+        return eventDAO.readDistinctCities(LocalDate.now());
     }
 
     public void deleteById(int id, UserDTOResponse currentUser) {
@@ -149,41 +153,18 @@ public class EventService {
         eventDAO.delete(event);
     }
 
-    public void syncEvents() {
-        if (!syncRunning.compareAndSet(false, true)) {
-            throw new ConflictException("Sync is already running");
-        }
-        CompletableFuture.runAsync(() -> {
-            try (ExecutorService executorService = Executors.newFixedThreadPool(2)) {
-                // Fetch from both APIs at the same time
-                Future<List<Event>> tmFuture = executorService.submit(this::fetchTmEvents);
-                Future<List<Event>> billettoFuture = executorService.submit(this::fetchBillettoEvents);
-
-                // Save one source at a time. If one fails, the other is still saved.
-                saveSource(tmFuture, SourceProvider.API_TICKETMASTER);
-                saveSource(billettoFuture, SourceProvider.API_BILLETTO);
-
-                runDeleteExpiredEventsSync();
-                log.info("Background sync completed successfully.");
-            } catch (Exception e) {
-                log.error("Error during background sync", e);
-            } finally {
-                syncRunning.set(false);
-            }
-        });
-    }
-
-    private static final int HIGHLIGHT_COUNT = 9;
-    private static final int HIGHLIGHT_DAYS = 14;
+    // ===================== HIGHLIGHTS =====================
 
     public List<EventDTOResponse> getHighlights() {
         LocalDate today = LocalDate.now();
 
+        // 1. Paid highlights first
         List<Event> highlights = new ArrayList<>(eventDAO.readHighlightedEvents(today));
         if (highlights.size() >= HIGHLIGHT_COUNT) {
             return eventConverter.convertEntityListToDTOList(highlights.subList(0, HIGHLIGHT_COUNT));
         }
 
+        // 2. Fill up with random events from the next 14 days, same selection all week
         Set<Integer> usedIds = highlights.stream()
                 .map(Event::getEventId)
                 .collect(Collectors.toSet());
@@ -199,45 +180,80 @@ public class EventService {
         return eventConverter.convertEntityListToDTOList(highlights);
     }
 
-    public List<String> getAllActiveAreas() {
-        return eventDAO.readDistinctCities(LocalDate.now());
-    }
-
+    // Same value for the whole ISO week, e.g. 2026-W48 -> 202648
     private static long weekSeed(LocalDate date) {
         return date.get(IsoFields.WEEK_BASED_YEAR) * 100L
                 + date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
     }
 
+    // A random number that is fixed for this event in this week
     private static long weeklyRank(int eventId, long weekSeed) {
         return new SplittableRandom(weekSeed * 1_000_003L + eventId).nextLong();
     }
 
-    private void runDeleteExpiredEventsSync(){
-        List<Event> events = eventDAO.readAll();
-        for (Event event : events) {
-            if (event.getStartDate().isBefore(LocalDate.now().minusDays(3))) {
-                eventDAO.delete(event);
-            }
+    // ===================== SYNC =====================
+
+    public void syncEvents() {
+        if (!syncRunning.compareAndSet(false, true)) {
+            throw new ConflictException("Sync is already running");
         }
+        CompletableFuture.runAsync(() -> {
+            try (ExecutorService executorService = Executors.newFixedThreadPool(2)) {
+                // Fetch from both APIs at the same time
+                Future<List<Event>> tmFuture = executorService.submit(this::fetchTmEvents);
+                Future<List<Event>> billettoFuture = executorService.submit(this::fetchBillettoEvents);
+
+                // Shared limit for AI descriptions across both sources
+                aiDescriptionCounter = 0;
+
+                // Save one source at a time. If one fails, the other is still saved.
+                saveSource(tmFuture, SourceProvider.API_TICKETMASTER);
+                saveSource(billettoFuture, SourceProvider.API_BILLETTO);
+
+                runDeleteExpiredEventsSync();
+                log.info("Background sync completed successfully.");
+            } catch (Exception e) {
+                log.error("Error during background sync", e);
+            } finally {
+                syncRunning.set(false);
+            }
+        });
     }
 
-    private List<Event> fetchTmEvents(){
+    private List<Event> fetchTmEvents() {
         List<Event> events = new ArrayList<>();
         for (TicketMasterDTO dto : apiReader.getApiAsTmDTO()) {
             if (dto != null && dto.embedded() != null && dto.embedded().events() != null) {
-                events.addAll(converter.ticketMasterDtoToEvent(dto));
+                events.addAll(ticketMasterConverter.ticketMasterDtoToEvent(dto));
             }
         }
         return events;
     }
 
-    private void saveTmEventsToDB(List<Event> events) {
-        Map<String, Event> existingTmEvents = eventDAO.readAllBySource(SourceProvider.API_TICKETMASTER).stream()
+    private List<Event> fetchBillettoEvents() {
+        List<Event> events = new ArrayList<>();
+        for (BillettoDTO dto : apiReader.getApiAsBillettoDTO()) {
+            events.addAll(billettoConverter.billettoDtoToEvents(dto));
+        }
+        return events;
+    }
+
+    private void saveSource(Future<List<Event>> future, SourceProvider provider) {
+        try {
+            saveApiEventsToDB(future.get(), provider);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.error("{} sync was interrupted", provider, e);
+        } catch (ExecutionException e) {
+            log.error("Fetching {} events failed", provider, e.getCause());
+        }
+    }
+
+    private void saveApiEventsToDB(List<Event> events, SourceProvider provider) {
+        Map<String, Event> existingEvents = eventDAO.readAllBySource(provider).stream()
                 .filter(e -> e.getApiEventId() != null)
                 .collect(Collectors.toMap(Event::getApiEventId, e -> e, (a, b) -> a));
 
-        counter = 0;
-        int maxCount = 15;
         int created = 0;
         int updated = 0;
         int failed = 0;
@@ -248,30 +264,43 @@ public class EventService {
                 if (a != null) {
                     event.setLocation(addressService.createOrFindAddress(a.getPostalCode(), a.getCity(), a.getAddress()));
                 }
-                Event existing = existingTmEvents.get(event.getApiEventId());
+
+                Event existing = existingEvents.get(event.getApiEventId());
                 if (existing == null) {
-                    event.setDescription(checkForDescription(event, maxCount));
+                    event.setDescription(checkForDescription(event));
                     eventDAO.create(event);
-                    existingTmEvents.put(event.getApiEventId(), event);
+                    existingEvents.put(event.getApiEventId(), event);   // avoid duplicates within one sync
                     created++;
                 } else {
                     copyApiFields(event, existing);
-                    existing.setDescription(checkForDescription(existing, maxCount));
+                    existing.setDescription(checkForDescription(existing));
                     eventDAO.update(existing);
                     updated++;
                 }
             } catch (Exception e) {
                 failed++;
-                log.warn("Sync failed for Ticketmaster event {}: {}", event.getApiEventId(), e.getMessage());
+                log.warn("Sync failed for {} event {}: {}", provider, event.getApiEventId(), e.getMessage());
             }
         }
-        log.info("Ticketmaster sync done: {} created, {} updated, {} failed", created, updated, failed);
+        log.info("{} sync done: {} created, {} updated, {} failed", provider, created, updated, failed);
     }
+
+    private void runDeleteExpiredEventsSync() {
+        LocalDate cutoff = LocalDate.now().minusDays(DAYS_TO_KEEP_PAST_EVENTS);
+        for (Event event : eventDAO.readAll()) {
+            if (event.getStartDate() != null && event.getStartDate().isBefore(cutoff)) {
+                eventDAO.delete(event);
+            }
+        }
+    }
+
+    // ===================== HELPERS =====================
 
     private void requireOwnerOrAdmin(Event event, UserDTOResponse currentUser) {
         if (currentUser.userRole() == UserRole.ADMIN) return;
 
-        boolean isOwner = event.getOrganizer() != null && Objects.equals(event.getOrganizer().getUserId(), currentUser.id());
+        boolean isOwner = event.getOrganizer() != null
+                && Objects.equals(event.getOrganizer().getUserId(), currentUser.id());
         if (!isOwner) {
             throw new SecurityValidationException(HttpStatus.FORBIDDEN.getCode(), "You can only change your own events");
         }
@@ -297,80 +326,26 @@ public class EventService {
         }
     }
 
-    private String checkForDescription(Event event, int maxCount) {
-        String description;
-        if (event.getDescription() == null || event.getDescription().isEmpty() || event.getDescription().contains("<!-- default-message -->") && !event.getDescription().contains("(Description created with AI)")) {
-            if (counter < maxCount) {
-                counter++;
-                description = apiReader.geminiDescriptionCreator(event);
-                try {
-                    Thread.sleep(4000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            } else {
-                description = DefaultDescription.generateDefaultDescription(event);
-            }
-        } else {
-            description = event.getDescription();
-        }
-        return description;
-    }
+    private String checkForDescription(Event event) {
+        String description = event.getDescription();
+        boolean needsDescription = description == null
+                || description.isEmpty()
+                || (description.contains("<!-- default-message -->") && !description.contains("(Description created with AI)"));
 
-    private void saveSource(Future<List<Event>> future, SourceProvider provider) {
+        if (!needsDescription) {
+            return description;
+        }
+        if (aiDescriptionCounter >= MAX_AI_DESCRIPTIONS_PER_SYNC) {
+            return DefaultDescription.generateDefaultDescription(event);
+        }
+
+        aiDescriptionCounter++;
+        String aiDescription = apiReader.geminiDescriptionCreator(event);
         try {
-            saveApiEventsToDB(future.get(), provider);
+            Thread.sleep(4000);   // stay under Gemini's rate limit
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.error("{} sync was interrupted", provider, e);
-        } catch (ExecutionException e) {
-            log.error("Fetching {} events failed", provider, e.getCause());
         }
-    }
-
-    // --- new fetch method, same shape as fetchTmEvents ---
-    private List<Event> fetchBillettoEvents() {
-        List<Event> events = new ArrayList<>();
-        for (BillettoDTO dto : apiReader.getApiAsBillettoDTO()) {
-            events.addAll(billettoConverter.billettoDtoToEvents(dto));
-        }
-        return events;
-    }
-
-    private void saveApiEventsToDB(List<Event> events, SourceProvider provider) {
-        Map<String, Event> existingEvents = eventDAO.readAllBySource(provider).stream()
-                .filter(e -> e.getApiEventId() != null)
-                .collect(Collectors.toMap(Event::getApiEventId, e -> e, (a, b) -> a));
-
-        counter = 0;
-        int maxCount = 15;
-        int created = 0;
-        int updated = 0;
-        int failed = 0;
-
-        for (Event event : events) {
-            try {
-                Address a = event.getLocation();
-                if (a != null) {
-                    event.setLocation(addressService.createOrFindAddress(a.getPostalCode(), a.getCity(), a.getAddress()));
-                }
-                Event existing = existingEvents.get(event.getApiEventId());
-                if (existing == null) {
-                    event.setDescription(checkForDescription(event, maxCount));
-                    eventDAO.create(event);
-                    existingEvents.put(event.getApiEventId(), event);
-                    created++;
-                } else {
-                    copyApiFields(event, existing);
-                    existing.setDescription(checkForDescription(existing, maxCount));
-                    eventDAO.update(existing);
-                    updated++;
-                }
-            } catch (Exception e) {
-                failed++;
-                log.warn("Sync failed for {} event {}: {}", provider, event.getApiEventId(), e.getMessage());
-            }
-        }
-        log.info("{} sync done: {} created, {} updated, {} failed", provider, created, updated, failed);
+        return aiDescription;
     }
 }
