@@ -30,7 +30,7 @@ public class BillettoConverter {
 
         for (BillettoEvent billettoEvent : dto.data()) {
             try {
-                if (!isInCopenhagenArea(billettoEvent)) continue;
+                if (!isUsable(billettoEvent)) continue;
                 events.add(convert(billettoEvent));
             } catch (Exception e) {
                 log.warn("Billetto event {}: {} not added - {}", billettoEvent.id(), billettoEvent.title(), e.getMessage());
@@ -39,40 +39,48 @@ public class BillettoConverter {
         return events;
     }
 
+    // Only published events with a date, inside the Copenhagen area
+    private boolean isUsable(BillettoEvent b) {
+        if (b.state() != null && !"published".equalsIgnoreCase(b.state())) return false;
+        if (b.startdate() == null || b.startdate().isBlank()) return false;
+        return isInCopenhagenArea(b);
+    }
+
     private Event convert(BillettoEvent b) {
-        ZonedDateTime start = parseToCopenhagenTime(b.startdate());
-        BillettoEvent.BillettoCoordinates coords = b.location() != null ? b.location().coordinates() : null;
+        ZonedDateTime start = OffsetDateTime.parse(b.startdate()).atZoneSameInstant(COPENHAGEN);
+        BillettoEvent.BillettoCoordinates coords = b.location().coordinates();
 
         return Event.builder()
                 .apiEventId(b.id())
                 .sourceEventId(b.id())
                 .sourceProvider(SourceProvider.API_BILLETTO)
-                .title(b.title())
-                .description(b.description())
+                .title(b.title() != null ? b.title().trim() : null)
+                .description(cleanDescription(b.description()))
                 .price(priceInKroner(b))
                 .free(isFree(b))
-                .startDate(start != null ? start.toLocalDate() : null)
-                .startTime(start != null ? start.toLocalTime() : null)
+                .startDate(start.toLocalDate())
+                .startTime(start.toLocalTime())
                 .location(buildAddress(b.location()))
-                .latitude(coords != null && coords.latitude() != null ? coords.latitude().toString() : null)
-                .longitude(coords != null && coords.longitude() != null ? coords.longitude().toString() : null)
-                .category(findCategory(b.category()))
+                .latitude(coords.latitude().toString())
+                .longitude(coords.longitude().toString())
+                .category(mapCategory(b.categorization()))
                 .imageUrl(b.imageLink() != null ? b.imageLink() : AppConstants.DEFAULT_IMAGE_URL)
                 .url(b.url())
                 .build();
     }
 
-    // Billetto sends UTC ("...Z"). The app stores Danish local date and time, like Ticketmaster's localDate/localTime.
-    private ZonedDateTime parseToCopenhagenTime(String startdate) {
-        if (startdate == null || startdate.isBlank()) return null;
-        return OffsetDateTime.parse(startdate).atZoneSameInstant(COPENHAGEN);
+    // Billetto uses "-" when the organiser wrote nothing. Null lets the sync add a Gemini/default description.
+    private String cleanDescription(String description) {
+        if (description == null) return null;
+        String trimmed = description.trim();
+        return trimmed.isEmpty() || trimmed.equals("-") ? null : trimmed;
     }
 
     // Not saved here: AddressService.createOrFindAddress does that in the save step
     private Address buildAddress(BillettoEvent.BillettoLocation location) {
-        if (location == null || location.address() == null) return null;
+        if (location == null || location.addressLine() == null || location.addressLine().isBlank()) return null;
         return Address.builder()
-                .address(location.address())
+                .address(location.addressLine().trim())
                 .city(location.city())
                 .postalCode(location.postalCode())
                 .build();
@@ -89,10 +97,37 @@ public class BillettoConverter {
                 && b.minimumPrice().amountInCents() == 0;
     }
 
-    private EventCategory findCategory(String category) {
-        if (category == null) return EventCategory.OTHERS;
-        EventCategory found = EventCategory.findByLabelOrName(category);
-        return found != null ? found : EventCategory.OTHERS;
+    // Billetto's own category keys -> our EventCategory. Unknown keys are logged so they can be added later.
+    private EventCategory mapCategory(BillettoEvent.BillettoCategorization categorization) {
+        if (categorization == null || categorization.category() == null) return EventCategory.OTHERS;
+
+        String category = categorization.category().toLowerCase();
+        EventCategory mapped = switch (category) {
+            case "music" -> EventCategory.MUSIC;
+            case "food_drink", "food_and_drink", "food" -> EventCategory.FOOD_DRINK;
+            case "hobbies" -> EventCategory.SPECIAL_INTEREST_HOBBY;
+            case "health", "health_wellness" -> EventCategory.HEALTH_WELLNESS;
+            case "sports_fitness", "sport", "sports" -> EventCategory.FITNESS;
+            case "performing_visual_arts", "performing_arts", "theatre" -> EventCategory.THEATRE;
+            case "arts", "visual_arts" -> EventCategory.FINE_ART;
+            case "film_media", "film" -> EventCategory.MULTIMEDIA;
+            case "family_education", "family" -> EventCategory.FAMILY;
+            case "community", "community_culture", "culture" -> EventCategory.COMMUNITY_CULTURAL;
+            case "charity_causes" -> EventCategory.COMMUNITY_CIVIC;
+            case "business", "science_technology", "science_tech" -> EventCategory.LECTURE_SEMINAR;
+            case "comedy" -> EventCategory.COMEDY;
+            case "fashion" -> EventCategory.FASHION;
+            case "holiday", "seasonal_holiday" -> EventCategory.HOLIDAY;
+            default -> null;
+        };
+        if (mapped != null) return mapped;
+
+        // Fall back to the existing label/name lookup, e.g. "dance"
+        EventCategory byName = EventCategory.findByLabelOrName(category);
+        if (byName != null) return byName;
+
+        log.info("Unknown Billetto category '{}', saved as OTHERS", category);
+        return EventCategory.OTHERS;
     }
 
     // Keeps only events within RADIUS_KM of central Copenhagen. Events without coordinates are skipped.

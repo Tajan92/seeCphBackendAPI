@@ -3,24 +3,42 @@ package app.dto.billetto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * One event in Billetto's "data" list. Verified against a real response.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BillettoEvent(
         String id,
+        String state,                                       // "published"
         String title,
-        String description,
-        String startdate,
-        String enddate,
+        String description,                                 // can be just "-"
         String url,
         @JsonProperty("image_link") String imageLink,
-        BillettoLocation location,
         @JsonProperty("minimum_price") BillettoPrice minimumPrice,
-        String category
+        BillettoCategorization categorization,
+        BillettoLocation location,
+        String startdate,
+        String enddate
 ) {
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record BillettoPrice(
+            @JsonProperty("amount_in_cents") Integer amountInCents,
+            String currency
+    ) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record BillettoCategorization(
+            String category,
+            String subcategory,
+            String type
+    ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record BillettoLocation(
             @JsonProperty("location_name") String locationName,
-            String address,
+            @JsonProperty("address_line") String addressLine,
+            @JsonProperty("address_line_2") String addressLine2,
             String city,
             @JsonProperty("postal_code") String postalCode,
             @JsonProperty("country_code") String countryCode,
@@ -31,11 +49,5 @@ public record BillettoEvent(
     public record BillettoCoordinates(
             Double latitude,
             Double longitude
-    ) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record BillettoPrice(
-            @JsonProperty("amount_in_cents") Integer amountInCents,
-            String currency
     ) {}
 }

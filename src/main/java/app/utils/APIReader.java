@@ -39,7 +39,7 @@ public class APIReader {
     // ----- API keys (environment variables, never hardcoded) -----
     private final String geminiApiKey = System.getenv("GEMINI_API_KEY");
     private final String ticketMasterApiKey = System.getenv("TICKETMASTER_API_KEY");
-    private final String billettoApiKeypair = System.getenv("BILLETTO_API_KEYPAIR");   // "<key id>:<secret>"
+    private final String billettoApiKeypair = System.getenv("BILLETTO_API_KEYPAIR");
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
