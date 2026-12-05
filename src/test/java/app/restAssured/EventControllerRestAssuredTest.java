@@ -49,9 +49,7 @@ public class EventControllerRestAssuredTest {
 
     @BeforeEach
     void setUp() {
-        TestDataCreator.clearDatabase(emf);
-        eventMap = TestDataCreator.createEvents(emf);
-        userMap = TestDataCreator.createUsers(emf);
+        resetData();
     }
 
     @AfterEach
@@ -63,6 +61,14 @@ public class EventControllerRestAssuredTest {
     @AfterAll
     static void shutDown() {
         applicationConfig.stopServer(app);
+    }
+
+    // ===================== HELPERS =====================
+
+    private void resetData() {
+        TestDataCreator.clearDatabase(emf);
+        eventMap = TestDataCreator.createEvents(emf);
+        userMap = TestDataCreator.createUsers(emf);
     }
 
     private String login(String email, String password) {
@@ -96,14 +102,17 @@ public class EventControllerRestAssuredTest {
                 .path("id");
     }
 
+    // /events is paged now: totalElements counts all matching events, not just this page
     private void assertEventCount(int expected) {
         given()
                 .when()
                 .get("/events")
                 .then()
                 .statusCode(200)
-                .body("size()", is(expected));
+                .body("totalElements", is(expected));
     }
+
+    // ===================== READ =====================
 
     @Test
     void readAllEventsIsOpenForEveryone() {
@@ -112,7 +121,37 @@ public class EventControllerRestAssuredTest {
                 .get("/events")
                 .then()
                 .statusCode(200)
-                .body("size()", is(2));
+                .body("content.size()", is(2))
+                .body("page", is(1))
+                .body("totalElements", is(2))
+                .body("totalPages", is(1));
+    }
+
+    @Test
+    void readEventsSecondPageHasTheOtherEvent() {
+        Integer firstId = given().when().get("/events?pageSize=1&page=1")
+                .then().statusCode(200)
+                .body("content.size()", is(1))
+                .body("totalPages", is(2))
+                .extract().path("content[0].id");
+
+        Integer secondId = given().when().get("/events?pageSize=1&page=2")
+                .then().statusCode(200)
+                .body("content.size()", is(1))
+                .extract().path("content[0].id");
+
+        assertThat(secondId, not(firstId));
+    }
+
+    @Test
+    void readEventsPageAfterLastIsEmpty() {
+        given()
+                .when()
+                .get("/events?pageSize=20&page=2")
+                .then()
+                .statusCode(200)
+                .body("content.size()", is(0))
+                .body("totalElements", is(2));
     }
 
     @Test
@@ -122,8 +161,9 @@ public class EventControllerRestAssuredTest {
                 .get("/events?category=Comedy")
                 .then()
                 .statusCode(200)
-                .body("size()", is(1))
-                .body("[0].title", equalTo("Stand-up Comedy Night"));
+                .body("content.size()", is(1))
+                .body("totalElements", is(1))
+                .body("content[0].title", equalTo("Stand-up Comedy Night"));
     }
 
     @Test
@@ -142,6 +182,16 @@ public class EventControllerRestAssuredTest {
                 .get("/events?startDate=15-11-2026")
                 .then()
                 .statusCode(400);
+    }
+
+    @Test
+    void readEventsWithEndDateBeforeStartDateGives400() {
+        given()
+                .when()
+                .get("/events?startDate=2026-12-10&endDate=2026-12-01")
+                .then()
+                .statusCode(400)
+                .body("error", equalTo("endDate cannot be before startDate"));
     }
 
     @Test
@@ -183,6 +233,8 @@ public class EventControllerRestAssuredTest {
                 .statusCode(400)
                 .body("error", equalTo("Id must be positive"));
     }
+
+    // ===================== CREATE =====================
 
     @Test
     void createEventAsOrganizer() {
@@ -247,6 +299,7 @@ public class EventControllerRestAssuredTest {
         assertEventCount(2);
     }
 
+    // /events/mine is not paged, so it is still a plain list
     @Test
     void readMyEventsAsOrganizer() {
         int myEventId = createEvent(organizerToken);
@@ -270,6 +323,8 @@ public class EventControllerRestAssuredTest {
                 .then()
                 .statusCode(403);
     }
+
+    // ===================== UPDATE =====================
 
     @Test
     void updateEventAsAdmin() {
@@ -355,6 +410,8 @@ public class EventControllerRestAssuredTest {
 
         assertEventCount(2);
     }
+
+    // ===================== DELETE =====================
 
     @Test
     void deleteEventAsAdmin() {
@@ -444,9 +501,9 @@ public class EventControllerRestAssuredTest {
     }
 
     @Test
-    void deleteOwnAccountAttendee(){
+    void deleteOwnAccountAttendee() {
         given()
-        .header("Authorization", "Bearer " + attendeeToken)
+                .header("Authorization", "Bearer " + attendeeToken)
                 .when()
                 .delete("/users/my")
                 .then()
@@ -454,7 +511,7 @@ public class EventControllerRestAssuredTest {
     }
 
     @Test
-    void deleteOwnAccountOrganizer(){
+    void deleteOwnAccountOrganizer() {
         given()
                 .header("Authorization", "Bearer " + organizerToken)
                 .when()
@@ -464,7 +521,7 @@ public class EventControllerRestAssuredTest {
     }
 
     @Test
-    void deleteOwnAccountAdminGives403(){
+    void deleteOwnAccountAdminGives403() {
         given()
                 .header("Authorization", "Bearer " + adminToken)
                 .when()
@@ -473,11 +530,7 @@ public class EventControllerRestAssuredTest {
                 .statusCode(403);
     }
 
-    private void resetData() {
-        TestDataCreator.clearDatabase(emf);
-        eventMap = TestDataCreator.createEvents(emf);
-        userMap = TestDataCreator.createUsers(emf);
-    }
+    // ===================== HIGHLIGHTS & AREAS (plain lists, not paged) =====================
 
     @Test
     void readHighlightsIsPublic() {

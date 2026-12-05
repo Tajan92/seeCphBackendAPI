@@ -6,6 +6,7 @@ import app.dao.UserDAO;
 import app.dto.billetto.BillettoDTO;
 import app.dto.event.EventDTORequest;
 import app.dto.event.EventDTOResponse;
+import app.dto.event.PageDTO;
 import app.dto.ticketMaster.TicketMasterDTO;
 import app.dto.user.UserDTOResponse;
 import app.entities.Address;
@@ -132,11 +133,16 @@ public class EventService {
         return events == null ? List.of() : eventConverter.convertEntityListToDTOList(events);
     }
 
-    public List<EventDTOResponse> getAllEventsBySearchAndFilter(String search, EventCategory category, LocalDate startDate,
-                                                                String postalCode, int page, int pageSize,
-                                                                String city, LocalDate endDate) {
+    public PageDTO<EventDTOResponse> getAllEventsBySearchAndFilter(String search, EventCategory category, LocalDate startDate, String postalCode, int page, int pageSize, String city, LocalDate endDate) {
+        if (page < 1) page = 1;
+        if (pageSize < 1 || pageSize > 100) pageSize = 20;
+
         List<Event> events = eventDAO.searchAndFilterEvent(search, category, startDate, postalCode, page, pageSize, city, endDate);
-        return events == null ? List.of() : eventConverter.convertEntityListToDTOList(events);
+        List<EventDTOResponse> content = events == null ? List.of() : eventConverter.convertEntityListToDTOList(events);
+
+        long total = eventDAO.countBySearchAndFilter(search, category, startDate, postalCode, city, endDate);
+
+        return PageDTO.of(content, page, pageSize, total);
     }
 
     public List<EventCategory> getAllActiveEventCategories() {
@@ -279,7 +285,10 @@ public class EventService {
                 }
             } catch (Exception e) {
                 failed++;
-                log.warn("Sync failed for {} event {}: {}", provider, event.getApiEventId(), e.getMessage());
+                Throwable root = e;
+                while (root.getCause() != null) root = root.getCause();
+                log.warn("Sync failed for {} event {}: {} (cause: {})",
+                        provider, event.getApiEventId(), e.getMessage(), root.getMessage());
             }
         }
         log.info("{} sync done: {} created, {} updated, {} failed", provider, created, updated, failed);

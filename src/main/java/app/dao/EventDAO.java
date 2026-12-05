@@ -33,14 +33,31 @@ public class EventDAO extends GenericDAO<Event> {
             }
             StringBuilder jpql = new StringBuilder("SELECT e FROM Event e LEFT JOIN e.location l WHERE 1=1");
             jpql.append(searchFilter(search, category, startDate, postalCode, city, endDate));
+            jpql.append(" ORDER BY e.startDate ASC, e.eventId ASC");   // only here: the count query can't have ORDER BY
 
             TypedQuery<Event> query = em.createQuery(jpql.toString(), Event.class);
             setFilters(query, search, category, startDate, postalCode, city, endDate);
-            query.setFirstResult(page * pageSize);
+            query.setFirstResult((page - 1) * pageSize);   // 1-based: page 1 → offset 0
             query.setMaxResults(pageSize);
             return query.getResultList();
         } catch (PersistenceException e) {
             throw new DatabaseException("Search & filter failed", e);
+        }
+    }
+
+    public long countBySearchAndFilter(String search, EventCategory category, LocalDate startDate, String postalCode, String city, LocalDate endDate) {
+        try (EntityManager em = emf.createEntityManager()) {
+            if (!readDistinctCategoriesInDb().contains(category)) {
+                category = null;
+            }
+            StringBuilder jpql = new StringBuilder(
+                    "SELECT COUNT(DISTINCT e) FROM Event e LEFT JOIN e.location l WHERE 1=1");
+            jpql.append(searchFilter(search, category, startDate, postalCode, city, endDate));
+            TypedQuery<Long> query = em.createQuery(jpql.toString(), Long.class);
+            setFilters(query, search, category, startDate, postalCode, city, endDate);
+            return query.getSingleResult();
+        } catch (PersistenceException e) {
+            throw new DatabaseException("Counting events failed", e);
         }
     }
 
@@ -76,7 +93,6 @@ public class EventDAO extends GenericDAO<Event> {
                 + " OR LOWER(l.address) LIKE :search"
                 + " OR LOWER(l.city) LIKE :search"
                 + " OR l.postalCode LIKE :search)");
-        jpql.append(" ORDER BY e.startDate ASC, e.eventId ASC");
         return jpql.toString();
     }
 

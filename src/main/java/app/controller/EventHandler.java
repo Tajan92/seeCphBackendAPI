@@ -39,11 +39,14 @@ public class EventHandler implements IHandler {
     @Override
     public void getAll(Context ctx) {
         int maxPageSize = 100;
-        int page = Math.max(ctx.queryParamAsClass("page", Integer.class).getOrDefault(0), 0);
+        int page = Math.max(ctx.queryParamAsClass("page", Integer.class).getOrDefault(1), 1);
         int pageSize = Math.clamp(ctx.queryParamAsClass("pageSize", Integer.class).getOrDefault(20), 1, maxPageSize);
         EventCategory category = parseCategory(ctx.queryParam("category"));
-        LocalDate startDate = parseDate(ctx.queryParam("startDate"));
-        LocalDate endDate = parseDate(ctx.queryParam("endDate"));
+        LocalDate startDate = parseDate(ctx.queryParam("startDate"), "startDate");
+        LocalDate endDate = parseDate(ctx.queryParam("endDate"), "endDate");
+        if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
+            throw new BadRequestException("endDate cannot be before startDate");
+        }
         ctx.status(HttpStatus.OK).json(eventService.getAllEventsBySearchAndFilter(
                 ctx.queryParam("search"), category, startDate, ctx.queryParam("postalCode"), page, pageSize, ctx.queryParam("city"), endDate
         ));
@@ -89,7 +92,7 @@ public class EventHandler implements IHandler {
             throw new SecurityValidationException(HttpStatus.UNAUTHORIZED.getCode(), "Unauthorized");
         }
         eventService.syncEvents();
-        ctx.status(HttpStatus.ACCEPTED).result("Ticketmaster sync started successfully.");
+        ctx.status(HttpStatus.ACCEPTED).result("Event sync started successfully.");
     }
 
     private static EventCategory parseCategory(String categoryInput) {
@@ -102,12 +105,12 @@ public class EventHandler implements IHandler {
         return category;
     }
 
-    private static LocalDate parseDate(String value) {
+    private static LocalDate parseDate(String value, String paramName) {
         if (value == null || value.isBlank()) return null;
         try {
             return LocalDate.parse(value.trim());
         } catch (DateTimeParseException e) {
-            throw new BadRequestException("startDate must be in the format yyyy-MM-dd");
+            throw new BadRequestException(paramName + " must be in the format yyyy-MM-dd");
         }
     }
 

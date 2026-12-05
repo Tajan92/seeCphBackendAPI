@@ -122,6 +122,8 @@ public class BillettoConverter {
             case "seasonal" -> EventCategory.HOLIDAY;
             case "lifestyle" -> EventCategory.HEALTH_WELLNESS;
             case "religion" -> EventCategory.COMMUNITY_CULTURAL;
+            case "travel" -> EventCategory.SPECIAL_INTEREST_HOBBY;
+            case "government" -> EventCategory.COMMUNITY_CIVIC;
             default -> null;
         };
         if (mapped != null) return mapped;
