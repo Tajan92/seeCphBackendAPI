@@ -33,7 +33,7 @@ public class APIReader {
     // ----- Billetto -----
     private static final String BILLETTO_URL = "https://billetto.dk/api/v3/public/events?limit=%d";
     private static final int BILLETTO_PAGE_SIZE = 100;
-    private static final int BILLETTO_MAX_PAGES = 10;
+    private static final int BILLETTO_MAX_PAGES = 12;
     private static final long BILLETTO_MIN_COOL_OFF_MS = 60_000;   // Billetto: at least 1 minute after a 429
 
     // ----- API keys (environment variables, never hardcoded) -----
@@ -126,7 +126,7 @@ public class APIReader {
                 pages.add(page);
                 fetched++;
                 // TO VERIFY: Billetto's pagination field names (see BillettoDTO)
-                url = Boolean.TRUE.equals(page.hasMore()) ? page.next() : null;
+                url = Boolean.TRUE.equals(page.hasMore()) ? page.nextUrl() : null;
 
                 // Stop BEFORE the allowance runs out: going below 0 gives an extended cool-off
                 long cost = headerAsLong(response, "X-Ratelimit-Cost");
