@@ -11,7 +11,7 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-public class GeoUtil {
+public class GeoUtilTest {
     private app.utils.GeoUtil.Coordinates coordinates;
 
     @BeforeAll
