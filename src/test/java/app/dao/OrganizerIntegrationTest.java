@@ -20,7 +20,7 @@ import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-public class OrganizorIntegrationTest {
+public class OrganizerIntegrationTest {
     private final EntityManagerFactory emf = HibernateTestConfig.getEntityManagerFactory();
     private UserDAO userDAO;
     private AdvertDAO advertDAO;
