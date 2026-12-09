@@ -135,14 +135,16 @@ public class EventService {
         return events == null ? List.of() : eventConverter.convertEntityListToDTOList(events);
     }
 
-    public PageDTO<EventDTOResponse> getAllEventsBySearchAndFilter(String search, EventCategory category, LocalDate startDate, String postalCode, int page, int pageSize, String city, LocalDate endDate) {
+    public PageDTO<EventDTOResponse> getAllEventsBySearchAndFilter(String search, EventCategory category, MainCategory mainCategory,
+                                                                   LocalDate startDate, String postalCode, int page, int pageSize,
+                                                                   String city, LocalDate endDate) {
         if (page < 1) page = 1;
         if (pageSize < 1 || pageSize > 100) pageSize = 20;
 
-        List<Event> events = eventDAO.searchAndFilterEvent(search, category, startDate, postalCode, page, pageSize, city, endDate);
+        List<Event> events = eventDAO.searchAndFilterEvent(search, category, mainCategory, startDate, postalCode, page, pageSize, city, endDate);
         List<EventDTOResponse> content = events == null ? List.of() : eventConverter.convertEntityListToDTOList(events);
 
-        long total = eventDAO.countBySearchAndFilter(search, category, startDate, postalCode, city, endDate);
+        long total = eventDAO.countBySearchAndFilter(search, category, mainCategory, startDate, postalCode, city, endDate);
 
         return PageDTO.of(content, page, pageSize, total);
     }

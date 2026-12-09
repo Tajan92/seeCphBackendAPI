@@ -639,4 +639,46 @@ public class EventControllerRestAssuredTest {
                 .statusCode(400)
                 .body("error", equalTo("Unknown main category: NOPE"));
     }
+
+    @Test
+    void readEventsFilteredByMainCategory() {
+        given()
+                .when()
+                .get("/events?mainCategory=MUSIC")
+                .then()
+                .statusCode(200)
+                .body("totalElements", is(1))
+                .body("content[0].title", equalTo("Lukas Graham"));
+    }
+
+    @Test
+    void readEventsMainCategoryWithoutEventsIsEmpty() {
+        given()
+                .when()
+                .get("/events?mainCategory=SPORTS")
+                .then()
+                .statusCode(200)
+                .body("content.size()", is(0))
+                .body("totalElements", is(0));
+    }
+
+    @Test
+    void readEventsMainCategoryAndCategoryMustBothMatch() {
+        // Comedy is not under Music, so nothing matches both
+        given()
+                .when()
+                .get("/events?mainCategory=MUSIC&category=Comedy")
+                .then()
+                .statusCode(200)
+                .body("totalElements", is(0));
+    }
+
+    @Test
+    void readEventsWithUnknownMainCategoryGives400() {
+        given()
+                .when()
+                .get("/events?mainCategory=NOPE")
+                .then()
+                .statusCode(400);
+    }
 }

@@ -43,13 +43,15 @@ public class EventHandler implements IHandler {
         int page = Math.max(ctx.queryParamAsClass("page", Integer.class).getOrDefault(1), 1);
         int pageSize = Math.clamp(ctx.queryParamAsClass("pageSize", Integer.class).getOrDefault(20), 1, maxPageSize);
         EventCategory category = parseCategory(ctx.queryParam("category"));
+        MainCategory mainCategory = parseOptionalMainCategory(ctx.queryParam("mainCategory"));
         LocalDate startDate = parseDate(ctx.queryParam("startDate"), "startDate");
         LocalDate endDate = parseDate(ctx.queryParam("endDate"), "endDate");
         if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
             throw new BadRequestException("endDate cannot be before startDate");
         }
         ctx.status(HttpStatus.OK).json(eventService.getAllEventsBySearchAndFilter(
-                ctx.queryParam("search"), category, startDate, ctx.queryParam("postalCode"), page, pageSize, ctx.queryParam("city"), endDate
+                ctx.queryParam("search"), category, mainCategory, startDate, ctx.queryParam("postalCode"),
+                page, pageSize, ctx.queryParam("city"), endDate
         ));
     }
 
@@ -113,6 +115,11 @@ public class EventHandler implements IHandler {
             throw new BadRequestException("Unknown category: " + categoryInput);
         }
         return category;
+    }
+
+    private static MainCategory parseOptionalMainCategory(String input) {
+        if (input == null || input.isBlank()) return null;
+        return parseMainCategory(input);
     }
 
     private static MainCategory parseMainCategory(String input) {
