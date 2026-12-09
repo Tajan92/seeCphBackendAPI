@@ -6,6 +6,7 @@ import app.dto.event.EventDTORequest;
 import app.entities.Event;
 import app.entities.users.User;
 import app.enums.EventCategory;
+import app.enums.MainCategory;
 import app.utils.TestDataCreator;
 import io.javalin.Javalin;
 import io.restassured.RestAssured;
@@ -585,5 +586,57 @@ public class EventControllerRestAssuredTest {
                 .statusCode(200)
                 .body("size()", is(1))
                 .body("[0]", equalTo("København K"));
+    }
+
+    @Test
+    void readMainCategoriesHasKeyAndLabel() {
+        given()
+                .when()
+                .get("/events/main-categories")
+                .then()
+                .statusCode(200)
+                .body("size()", is(MainCategory.values().length))
+                .body("find { it.key == 'ARTS_THEATRE' }.label", equalTo("Arts & Theatre"));
+    }
+
+    @Test
+    void readCategoriesUnderMainCategory() {
+        given()
+                .when()
+                .get("/events/main-categories/MUSIC/categories")
+                .then()
+                .statusCode(200)
+                .body("size()", is(1))
+                .body("[0]", equalTo("Music"));
+    }
+
+    @Test
+    void readCategoriesUnderMainCategoryIsCaseInsensitive() {
+        given()
+                .when()
+                .get("/events/main-categories/comedy/categories")
+                .then()
+                .statusCode(200)
+                .body("[0]", equalTo("Comedy"));
+    }
+
+    @Test
+    void readCategoriesUnderMainCategoryWithoutEventsIsEmpty() {
+        given()
+                .when()
+                .get("/events/main-categories/SPORTS/categories")
+                .then()
+                .statusCode(200)
+                .body("size()", is(0));
+    }
+
+    @Test
+    void readCategoriesUnderUnknownMainCategoryGives400() {
+        given()
+                .when()
+                .get("/events/main-categories/NOPE/categories")
+                .then()
+                .statusCode(400)
+                .body("error", equalTo("Unknown main category: NOPE"));
     }
 }
