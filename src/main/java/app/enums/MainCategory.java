@@ -25,4 +25,15 @@ public enum MainCategory {
     public String getLabel() {
         return label;
     }
+
+    public static MainCategory findByLabelOrName(String input) {
+        if (input == null || input.isBlank()) return null;
+        String value = input.trim();
+        for (MainCategory main : values()) {
+            if (main.label.equalsIgnoreCase(value) || main.name().equalsIgnoreCase(value.replace('-', '_'))) {
+                return main;
+            }
+        }
+        return null;
+    }
 }

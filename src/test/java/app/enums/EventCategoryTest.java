@@ -13,10 +13,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Pure unit tests (no database): checks that every EventCategory is linked to the right MainCategory
- * and that the lookups built from that link work.
- */
 class EventCategoryTest {
 
     // ---------- Every subcategory has exactly one main category ----------

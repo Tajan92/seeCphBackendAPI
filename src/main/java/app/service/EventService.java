@@ -6,6 +6,7 @@ import app.dao.UserDAO;
 import app.dto.billetto.BillettoDTO;
 import app.dto.event.EventDTORequest;
 import app.dto.event.EventDTOResponse;
+import app.dto.event.MainCategoryDTO;
 import app.dto.event.PageDTO;
 import app.dto.ticketMaster.TicketMasterDTO;
 import app.dto.user.UserDTOResponse;
@@ -15,6 +16,7 @@ import app.entities.users.Admin;
 import app.entities.users.Organizer;
 import app.entities.users.User;
 import app.enums.EventCategory;
+import app.enums.MainCategory;
 import app.enums.SourceProvider;
 import app.enums.UserRole;
 import app.exceptions.ConflictException;
@@ -151,6 +153,18 @@ public class EventService {
 
     public List<String> getAllActiveAreas() {
         return eventDAO.readDistinctCities(LocalDate.now());
+    }
+
+    public List<MainCategoryDTO> getAllMainCategories() {
+        return Arrays.stream(MainCategory.values())
+                .map(MainCategoryDTO::from)
+                .toList();
+    }
+
+    public List<EventCategory> getActiveCategoriesByMain(MainCategory main) {
+        return eventDAO.readDistinctCategoriesIn(EventCategory.ofMain(main)).stream()
+                .sorted()
+                .toList();
     }
 
     public void deleteById(int id, UserDTOResponse currentUser) {

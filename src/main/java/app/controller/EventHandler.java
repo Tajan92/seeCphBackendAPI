@@ -3,6 +3,7 @@ package app.controller;
 import app.dto.event.EventDTORequest;
 import app.dto.user.UserDTOResponse;
 import app.enums.EventCategory;
+import app.enums.MainCategory;
 import app.exceptions.BadRequestException;
 import app.exceptions.SecurityValidationException;
 import app.service.EventService;
@@ -84,6 +85,15 @@ public class EventHandler implements IHandler {
         ctx.status(HttpStatus.OK).json(eventService.getAllActiveAreas());
     }
 
+    public void getAllMainCategories(Context ctx) {
+        ctx.status(HttpStatus.OK).json(eventService.getAllMainCategories());
+    }
+
+    public void getActiveCategoriesByMain(Context ctx) {
+        MainCategory main = parseMainCategory(ctx.pathParam("mainCategory"));
+        ctx.status(HttpStatus.OK).json(eventService.getActiveCategoriesByMain(main));
+    }
+
     public void syncEventsFromAPI(Context ctx) {
         String authHeader = ctx.header("x-api-key");
         String expectedSecret = Utils.getOptionalConfig("SYNC_SECRET");
@@ -103,6 +113,14 @@ public class EventHandler implements IHandler {
             throw new BadRequestException("Unknown category: " + categoryInput);
         }
         return category;
+    }
+
+    private static MainCategory parseMainCategory(String input) {
+        MainCategory main = MainCategory.findByLabelOrName(input);
+        if (main == null) {
+            throw new BadRequestException("Unknown main category: " + input);
+        }
+        return main;
     }
 
     private static LocalDate parseDate(String value, String paramName) {

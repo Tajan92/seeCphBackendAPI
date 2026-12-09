@@ -81,6 +81,18 @@ public class EventDAO extends GenericDAO<Event> {
         }
     }
 
+    public List<EventCategory> readDistinctCategoriesIn(List<EventCategory> categories) {
+        if (categories == null || categories.isEmpty()) return List.of();
+        try (EntityManager em = emf.createEntityManager()) {
+            return em.createQuery("SELECT DISTINCT e.category FROM Event e WHERE e.category IN :categories",
+                            EventCategory.class)
+                    .setParameter("categories", categories)
+                    .getResultList();
+        } catch (PersistenceException e) {
+            throw new DatabaseException("Failed to read categories", e);
+        }
+    }
+
     private String searchFilter(String search, EventCategory category, LocalDate startDate, String postalCode, String city, LocalDate endDate) {
         StringBuilder jpql = new StringBuilder();
         if (category != null) jpql.append(" AND e.category = :category");
