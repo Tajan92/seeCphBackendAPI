@@ -63,7 +63,7 @@ public class EventService {
         this.eventConverter = new EventConverter();
     }
 
-    // ===================== CRUD =====================
+    // ===================== CRUD ======================
 
     public EventDTOResponse create(EventDTORequest input, int userId) {
         User user = userDAO.readById(userId);
