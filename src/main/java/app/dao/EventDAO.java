@@ -34,7 +34,7 @@ public class EventDAO extends GenericDAO<Event> {
             }
             StringBuilder jpql = new StringBuilder("SELECT e FROM Event e LEFT JOIN e.location l WHERE 1=1");
             jpql.append(searchFilter(search, category, mainCategory, startDate, postalCode, city, endDate));
-            jpql.append(" ORDER BY e.startDate ASC, e.eventId ASC");
+            jpql.append(" ORDER BY e.startDate ASC, e.startTime ASC, e.eventId ASC");
 
             TypedQuery<Event> query = em.createQuery(jpql.toString(), Event.class);
             setFilters(query, search, category, mainCategory, startDate, postalCode, city, endDate);
@@ -65,7 +65,7 @@ public class EventDAO extends GenericDAO<Event> {
 
     public List<Event> readEventsByUserId(int userId) {
         try (EntityManager em = emf.createEntityManager()) {
-            return em.createQuery("SELECT e FROM Event e LEFT JOIN e.organizer o LEFT JOIN e.admin a WHERE o.userId = :userId OR a.userId = :userId ORDER BY e.startDate ASC", Event.class)
+            return em.createQuery("SELECT e FROM Event e LEFT JOIN e.organizer o LEFT JOIN e.admin a WHERE o.userId = :userId OR a.userId = :userId ORDER BY e.startDate ASC, e.startTime ASC", Event.class)
                     .setParameter("userId", userId)
                     .getResultList();
         } catch (PersistenceException e) {
@@ -128,7 +128,7 @@ public class EventDAO extends GenericDAO<Event> {
                 WHERE a.addPlacement = :placement
                   AND a.startDate <= :today AND a.endDate >= :today
                   AND e.startDate >= :today
-                ORDER BY e.startDate ASC
+                ORDER BY e.startDate ASC, e.startTime ASC
                 """, Event.class)
                     .setParameter("placement", AddPlacement.FRONTPAGE_HIGHLIGHT)
                     .setParameter("today", today)
