@@ -42,7 +42,6 @@ public class EventService {
     private static final int HIGHLIGHT_COUNT = 9;
     private static final int HIGHLIGHT_DAYS = 14;
     private static final int MAX_AI_DESCRIPTIONS_PER_SYNC = 15;
-    private static final int DAYS_TO_KEEP_PAST_EVENTS = 3;
 
     private final EventDAO eventDAO;
     private final UserDAO userDAO;
@@ -311,7 +310,7 @@ public class EventService {
     }
 
     private void runDeleteExpiredEventsSync() {
-        LocalDate cutoff = LocalDate.now().minusDays(DAYS_TO_KEEP_PAST_EVENTS);
+        LocalDate cutoff = LocalDate.now();
         for (Event event : eventDAO.readAll()) {
             if (event.getStartDate() != null && event.getStartDate().isBefore(cutoff)) {
                 eventDAO.delete(event);
