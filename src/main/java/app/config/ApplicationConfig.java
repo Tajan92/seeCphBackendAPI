@@ -19,6 +19,7 @@ import io.javalin.validation.ValidationException;
 import jakarta.persistence.EntityManagerFactory;
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -27,6 +28,7 @@ import java.util.stream.Collectors;
 public class ApplicationConfig implements EndpointGroup {
 
     private final EventController eventController;
+    private final SyncScheduler syncScheduler;
     private final UserController userController;
     private final AdvertController advertController;
     private final SecurityController securityController;
@@ -57,6 +59,8 @@ public class ApplicationConfig implements EndpointGroup {
         this.userController = new UserController(userHandler);
         this.advertController = new AdvertController(advertHandler);
         this.securityController = new SecurityController(securityHandler);
+
+        this.syncScheduler = new SyncScheduler(eventService, LocalTime.of(3, 0));
     }
 
     @Override
@@ -151,5 +155,9 @@ public class ApplicationConfig implements EndpointGroup {
             log.error("Unexpected server error: {}", e.getMessage(), e);
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).json(Map.of("error", "An unexpected internal server error occurred"));
         });
+    }
+
+    public void startSyncScheduler() {
+        syncScheduler.start();
     }
 }

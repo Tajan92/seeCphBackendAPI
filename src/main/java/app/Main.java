@@ -12,5 +12,6 @@ public class Main {
         AdminCreator.createAdminIfMissing(new UserDAO(emf));
         ApplicationConfig applicationConfig = new ApplicationConfig(emf);
         applicationConfig.startServer(7070);
+        applicationConfig.startSyncScheduler();
     }
 }

@@ -19,7 +19,6 @@ import java.util.Set;
 @SuperBuilder
 public class Admin extends User {
     @OneToMany(mappedBy = "admin", fetch = FetchType.EAGER, cascade = CascadeType.ALL)
-    //TODO: Decide fetchType and cascadeType
     private Set<Advert> adverts;
 
     public void addAdvert(Advert advert) {
@@ -33,7 +32,6 @@ public class Admin extends User {
     }
 
     @OneToMany(mappedBy = "admin", fetch = FetchType.EAGER, cascade = CascadeType.ALL)
-    //TODO: Decide fetchType and cascadeType
     private Set<Event> events;
 
     public void addEvent(Event event) {

@@ -220,14 +220,11 @@ public class EventService {
         }
         CompletableFuture.runAsync(() -> {
             try (ExecutorService executorService = Executors.newFixedThreadPool(2)) {
-                // Fetch from both APIs at the same time
                 Future<List<Event>> tmFuture = executorService.submit(this::fetchTmEvents);
                 Future<List<Event>> billettoFuture = executorService.submit(this::fetchBillettoEvents);
 
-                // Shared limit for AI descriptions across both sources
                 aiDescriptionCounter = 0;
 
-                // Save one source at a time. If one fails, the other is still saved.
                 saveSource(tmFuture, SourceProvider.API_TICKETMASTER);
                 saveSource(billettoFuture, SourceProvider.API_BILLETTO);
 
