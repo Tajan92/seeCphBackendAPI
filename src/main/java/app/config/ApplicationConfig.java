@@ -84,7 +84,6 @@ public class ApplicationConfig implements EndpointGroup {
                 rule.allowHost("http://localhost:5173", "https://cph.theisrud.dk");
             });
         });
-        config.bundledPlugins.enableHttpAllowedMethodsOnRoutes();
         config.staticFiles.add(staticFiles -> {
             staticFiles.hostedPath = "/images";
             staticFiles.directory = "/images";

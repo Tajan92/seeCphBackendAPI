@@ -11,6 +11,7 @@ import app.service.SecurityService;
 import app.utils.UserValidator;
 import app.utils.Utils;
 import io.javalin.http.Context;
+import io.javalin.http.HandlerType;
 import io.javalin.http.HttpStatus;
 import jakarta.validation.constraints.NotNull;
 
@@ -63,7 +64,7 @@ public class SecurityHandler {
     }
 
     public void authenticate(Context ctx) {
-        if (isStaticFile(ctx)) return;
+        if (isPreflight(ctx) || isStaticFile(ctx)) return;
         if (isEndpointOpenForAnyone(getAllowedRoles(ctx))) return;
 
         String token = getUsersToken(ctx);
@@ -71,7 +72,7 @@ public class SecurityHandler {
     }
 
     public void authorize(Context ctx) {
-        if (isStaticFile(ctx)) return;
+        if (isPreflight(ctx) || isStaticFile(ctx)) return;
 
         Set<UserRole> allowedRoles = getAllowedRoles(ctx);
         if (isEndpointOpenForAnyone(allowedRoles)) return;
@@ -83,6 +84,11 @@ public class SecurityHandler {
         if (!allowedRoles.contains(user.userRole())) {
             throw new SecurityValidationException(HttpStatus.FORBIDDEN.getCode(), "You do not have access to this resource");
         }
+    }
+
+    // The browser's CORS preflight never carries a token, so it must not be checked
+    private static boolean isPreflight(Context ctx) {
+        return ctx.method() == HandlerType.OPTIONS;
     }
 
     private String createToken(UserDTOResponse user) {
