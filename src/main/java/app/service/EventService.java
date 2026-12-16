@@ -168,6 +168,10 @@ public class EventService {
                 .toList();
     }
 
+    public List<EventCategory> getAllCategoriesByMain(MainCategory main) {
+        return EventCategory.ofMain(main);
+    }
+
     public void deleteById(int id, UserDTOResponse currentUser) {
         Event event = eventDAO.readById(id);
         requireOwnerOrAdmin(event, currentUser);

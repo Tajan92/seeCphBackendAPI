@@ -93,7 +93,11 @@ public class EventHandler implements IHandler {
 
     public void getActiveCategoriesByMain(Context ctx) {
         MainCategory main = parseMainCategory(ctx.pathParam("mainCategory"));
-        ctx.status(HttpStatus.OK).json(eventService.getActiveCategoriesByMain(main));
+        boolean all = ctx.queryParamAsClass("all", Boolean.class).getOrDefault(false);
+
+        ctx.status(HttpStatus.OK).json(all
+                ? eventService.getAllCategoriesByMain(main)
+                : eventService.getActiveCategoriesByMain(main));
     }
 
     public void syncEventsFromAPI(Context ctx) {

@@ -681,4 +681,15 @@ public class EventControllerRestAssuredTest {
                 .then()
                 .statusCode(400);
     }
+
+    @Test
+    void readAllCategoriesUnderMainCategoryIncludesOnesWithoutEvents() {
+        given()
+                .when()
+                .get("/events/main-categories/MUSIC/categories?all=true")
+                .then()
+                .statusCode(200)
+                .body("size()", is(EventCategory.ofMain(MainCategory.MUSIC).size()))
+                .body("$", hasItems("Rock", "Jazz", "Music"));   // only "Music" has an event in the test data
+    }
 }
