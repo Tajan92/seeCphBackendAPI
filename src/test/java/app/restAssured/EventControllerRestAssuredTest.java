@@ -718,7 +718,7 @@ public class EventControllerRestAssuredTest {
                 .get("/events/1")
                 .then()
                 .statusCode(200)
-                .body("category", equalTo("MUSIC"))
+                .body("category", equalTo("Music"))
                 .body("mainCategory", equalTo("MUSIC"));
     }
 }

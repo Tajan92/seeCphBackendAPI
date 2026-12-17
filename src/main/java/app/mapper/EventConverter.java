@@ -49,7 +49,7 @@ public class EventConverter implements IConverter<Event, EventDTOResponse, Event
                 event.getStartDate(),
                 event.getUrl(),
                 event.getImageUrl(),
-                category != null ? category.name() : null,
+                category != null ? category.getLabel() : null,
                 category != null ? category.getMain().name() : null);
     }
 
