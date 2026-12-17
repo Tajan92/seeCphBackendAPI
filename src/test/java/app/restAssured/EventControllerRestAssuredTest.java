@@ -311,8 +311,26 @@ public class EventControllerRestAssuredTest {
                 .get("/events/mine")
                 .then()
                 .statusCode(200)
-                .body("size()", is(1))
-                .body("[0].id", equalTo(myEventId));
+                .body("content.size()", is(1))
+                .body("content[0].id", equalTo(myEventId))
+                .body("totalElements", is(1))
+                .body("totalPages", is(1));
+    }
+
+    @Test
+    void readMyEventsSecondPage() {
+        createEvent(organizerToken);
+        createEvent(organizerToken);
+
+        given()
+                .header("Authorization", "Bearer " + organizerToken)
+                .when()
+                .get("/events/mine?pageSize=1&page=2")
+                .then()
+                .statusCode(200)
+                .body("content.size()", is(1))
+                .body("totalElements", is(2))
+                .body("totalPages", is(2));
     }
 
     @Test

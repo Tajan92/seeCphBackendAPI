@@ -57,7 +57,9 @@ public class EventHandler implements IHandler {
 
     public void getMyEvents(Context ctx) {
         UserDTOResponse currentUser = ctx.attribute("user");
-        ctx.status(HttpStatus.OK).json(eventService.getByUserId(currentUser.id()));
+        int page = Math.max(ctx.queryParamAsClass("page", Integer.class).getOrDefault(1), 1);
+        int pageSize = Math.clamp(ctx.queryParamAsClass("pageSize", Integer.class).getOrDefault(20), 1, 100);
+        ctx.status(HttpStatus.OK).json(eventService.getByUserId(currentUser.id(), page, pageSize));
     }
 
     public void getAllActiveEventCategories(Context ctx) {

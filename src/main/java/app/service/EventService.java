@@ -125,8 +125,15 @@ public class EventService {
         return eventConverter.convertEntityToDTO(eventDAO.readById(id));
     }
 
-    public List<EventDTOResponse> getByUserId(int id) {
-        return eventConverter.convertEntityListToDTOList(eventDAO.readEventsByUserId(id));
+    public PageDTO<EventDTOResponse> getByUserId(int userId, int page, int pageSize) {
+        if (page < 1) page = 1;
+        if (pageSize < 1 || pageSize > 100) pageSize = 20;
+
+        List<EventDTOResponse> content = eventConverter.convertEntityListToDTOList(
+                eventDAO.readEventsByUserId(userId, page, pageSize));
+        long total = eventDAO.countEventsByUserId(userId);
+
+        return PageDTO.of(content, page, pageSize, total);
     }
 
     public List<EventDTOResponse> getAll() {

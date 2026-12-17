@@ -63,13 +63,32 @@ public class EventDAO extends GenericDAO<Event> {
         }
     }
 
-    public List<Event> readEventsByUserId(int userId) {
+    public List<Event> readEventsByUserId(int userId, int page, int pageSize) {
         try (EntityManager em = emf.createEntityManager()) {
-            return em.createQuery("SELECT e FROM Event e LEFT JOIN e.organizer o LEFT JOIN e.admin a WHERE o.userId = :userId OR a.userId = :userId ORDER BY e.startDate ASC, e.startTime ASC", Event.class)
+            return em.createQuery("""
+                SELECT e FROM Event e LEFT JOIN e.organizer o LEFT JOIN e.admin a
+                WHERE o.userId = :userId OR a.userId = :userId
+                ORDER BY e.startDate ASC, e.eventId ASC
+                """, Event.class)
                     .setParameter("userId", userId)
+                    .setFirstResult((page - 1) * pageSize)
+                    .setMaxResults(pageSize)
                     .getResultList();
         } catch (PersistenceException e) {
             throw new DatabaseException("Reading events for user " + userId + " failed", e);
+        }
+    }
+
+    public long countEventsByUserId(int userId) {
+        try (EntityManager em = emf.createEntityManager()) {
+            return em.createQuery("""
+                SELECT COUNT(DISTINCT e) FROM Event e LEFT JOIN e.organizer o LEFT JOIN e.admin a
+                WHERE o.userId = :userId OR a.userId = :userId
+                """, Long.class)
+                    .setParameter("userId", userId)
+                    .getSingleResult();
+        } catch (PersistenceException e) {
+            throw new DatabaseException("Counting events for user " + userId + " failed", e);
         }
     }
 
