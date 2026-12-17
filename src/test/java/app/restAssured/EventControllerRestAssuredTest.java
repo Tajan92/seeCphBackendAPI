@@ -710,4 +710,15 @@ public class EventControllerRestAssuredTest {
                 .body("size()", is(EventCategory.ofMain(MainCategory.MUSIC).size()))
                 .body("$", hasItems("Rock", "Jazz", "Music"));   // only "Music" has an event in the test data
     }
+
+    @Test
+    void readEventByIdIncludesMainCategory() {
+        given()
+                .when()
+                .get("/events/1")
+                .then()
+                .statusCode(200)
+                .body("category", equalTo("MUSIC"))
+                .body("mainCategory", equalTo("MUSIC"));
+    }
 }

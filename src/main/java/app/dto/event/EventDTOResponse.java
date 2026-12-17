@@ -16,5 +16,6 @@ public record EventDTOResponse(
         LocalDate startDate,
         String url,
         String primaryImageUrl,
-        String category
+        String category,
+        String mainCategory
 ){}

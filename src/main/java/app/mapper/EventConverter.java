@@ -4,6 +4,7 @@ import app.dto.event.EventDTOResponse;
 import app.dto.event.EventDTORequest;
 import app.entities.Address;
 import app.entities.Event;
+import app.enums.EventCategory;
 
 import java.util.List;
 
@@ -34,6 +35,7 @@ public class EventConverter implements IConverter<Event, EventDTOResponse, Event
     @Override
     public EventDTOResponse convertEntityToDTO(Event event) {
         Address location = event.getLocation();
+        EventCategory category = event.getCategory();
         return new EventDTOResponse(
                 event.getEventId(),
                 event.getTitle(),
@@ -47,7 +49,8 @@ public class EventConverter implements IConverter<Event, EventDTOResponse, Event
                 event.getStartDate(),
                 event.getUrl(),
                 event.getImageUrl(),
-                event.getCategory() != null ? event.getCategory().name() : null);
+                category != null ? category.name() : null,
+                category != null ? category.getMain().name() : null);
     }
 
     public List<EventDTOResponse> convertEntityListToDTOList(List<Event> events) {
