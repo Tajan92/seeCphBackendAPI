@@ -721,4 +721,41 @@ public class EventControllerRestAssuredTest {
                 .body("category", equalTo("Music"))
                 .body("mainCategory", equalTo("MUSIC"));
     }
+
+    @Test
+    void readEventsByOrganizerIdAsAdmin() {
+        int eventId = createEvent(organizerToken);
+        int organizerId = userMap.get("organizer2").getUserId();
+
+        given()
+                .header("Authorization", "Bearer " + adminToken)
+                .when()
+                .get("/organizers/" + organizerId + "/events")
+                .then()
+                .statusCode(200)
+                .body("totalElements", is(1))
+                .body("content[0].id", equalTo(eventId));
+    }
+
+    @Test
+    void readEventsByOrganizerIdForNonOrganizerGives404() {
+        int adminId = userMap.get("admin").getUserId();
+
+        given()
+                .header("Authorization", "Bearer " + adminToken)
+                .when()
+                .get("/organizers/" + adminId + "/events")
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
+    void readEventsByOrganizerIdAsOrganizerGives403() {
+        given()
+                .header("Authorization", "Bearer " + organizerToken)
+                .when()
+                .get("/organizers/1/events")
+                .then()
+                .statusCode(403);
+    }
 }

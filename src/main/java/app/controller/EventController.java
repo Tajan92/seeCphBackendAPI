@@ -21,6 +21,7 @@ public class EventController implements EndpointGroup {
         get("/api/v1/events/main-categories/{mainCategory}/categories", eventHandler::getActiveCategoriesByMain, UserRole.ANYONE);
         get("/api/v1/events/mine", eventHandler::getMyEvents, UserRole.ORGANIZER, UserRole.ADMIN);
         get("/api/v1/events/{id}", eventHandler::getById, UserRole.ANYONE);
+        get("/api/v1/organizers/{id}/events", eventHandler::getByOrganizerId, UserRole.ADMIN);
         put("/api/v1/events/{id}", eventHandler::updateById, UserRole.ADMIN, UserRole.ORGANIZER);
         delete("/api/v1/events/{id}", eventHandler::deleteById, UserRole.ADMIN, UserRole.ORGANIZER);
         post("/api/v1/events/ticketmaster", eventHandler::syncEventsFromAPI, UserRole.ANYONE);

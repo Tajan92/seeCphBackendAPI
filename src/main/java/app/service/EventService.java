@@ -20,6 +20,7 @@ import app.enums.MainCategory;
 import app.enums.SourceProvider;
 import app.enums.UserRole;
 import app.exceptions.ConflictException;
+import app.exceptions.DatabaseIdException;
 import app.exceptions.SecurityValidationException;
 import app.mapper.BillettoConverter;
 import app.mapper.EventConverter;
@@ -183,6 +184,14 @@ public class EventService {
         Event event = eventDAO.readById(id);
         requireOwnerOrAdmin(event, currentUser);
         eventDAO.delete(event);
+    }
+
+    public PageDTO<EventDTOResponse> getByOrganizerId(int organizerId, int page, int pageSize) {
+        User user = userDAO.readById(organizerId);   // 404 if the id doesn't exist
+        if (!(user instanceof Organizer)) {
+            throw new DatabaseIdException("Organizer with id " + organizerId + " not found");
+        }
+        return getByUserId(organizerId, page, pageSize);
     }
 
     // ===================== HIGHLIGHTS =====================

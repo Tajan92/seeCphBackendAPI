@@ -62,6 +62,13 @@ public class EventHandler implements IHandler {
         ctx.status(HttpStatus.OK).json(eventService.getByUserId(currentUser.id(), page, pageSize));
     }
 
+    public void getByOrganizerId(Context ctx) {
+        int organizerId = PathUtil.getId(ctx);
+        int page = Math.max(ctx.queryParamAsClass("page", Integer.class).getOrDefault(1), 1);
+        int pageSize = Math.clamp(ctx.queryParamAsClass("pageSize", Integer.class).getOrDefault(20), 1, 100);
+        ctx.status(HttpStatus.OK).json(eventService.getByOrganizerId(organizerId, page, pageSize));
+    }
+
     public void getAllActiveEventCategories(Context ctx) {
         ctx.status(HttpStatus.OK).json(eventService.getAllActiveEventCategories());
     }
