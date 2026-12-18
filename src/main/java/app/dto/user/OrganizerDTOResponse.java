@@ -6,6 +6,7 @@ import app.enums.UserRole;
 public record OrganizerDTOResponse(
         int id,
         String name,
+        String organizerName,
         String email,
         String phone,
         UserRole userRole,

@@ -51,7 +51,8 @@ public class UserConverter {
     }
 
     public OrganizerDTOResponse convertOrganizerToDTO(Organizer organizer) {
-        return new OrganizerDTOResponse(organizer.getUserId(), organizer.getName(), organizer.getEmail(), organizer.getPhone(), organizer.getUserRole(), organizer.getAccountStatus());
+        return new OrganizerDTOResponse(organizer.getUserId(), organizer.getName(), organizer.getOrganizerName(),
+                organizer.getEmail(), organizer.getPhone(), organizer.getUserRole(), organizer.getAccountStatus());
     }
 
     public List<OrganizerDTOResponse> convertEntitiesToDTOs(List<Organizer> organizers) {
