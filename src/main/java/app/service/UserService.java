@@ -5,6 +5,7 @@ import app.dao.UserDAO;
 import app.dto.event.EventDTOResponse;
 import app.dto.user.*;
 import app.entities.Event;
+import app.entities.users.Attendee;
 import app.entities.users.Organizer;
 import app.entities.users.User;
 import app.enums.FavoriteOrLikedEvent;
@@ -95,7 +96,9 @@ public class UserService {
         List<UserDTOResponse> userDTOs = new ArrayList<>();
         if (users != null && !users.isEmpty()) {
             for (User user : users) {
-                userDTOs.add(userConverter.convertEntityToDTO(user));
+                if (user instanceof Attendee) {
+                    userDTOs.add(userConverter.convertEntityToDTO(user));
+                }
             }
         }
         return userDTOs;
