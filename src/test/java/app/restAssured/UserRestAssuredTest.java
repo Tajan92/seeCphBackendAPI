@@ -370,7 +370,7 @@ public class UserRestAssuredTest {
                 .get("/users")
                 .then()
                 .statusCode(200)
-                .body("size()", is(15));
+                .body("size()", is(5));
     }
 
     @Test

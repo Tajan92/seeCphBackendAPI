@@ -40,8 +40,8 @@ public class SecurityHandler {
                 .get();
 
         UserDTOResponse user = securityService.login(request);
-
-        String token = createToken(user);
+        String organizerName = securityService.getOrganizerName(user.id());
+        String token = tokenSecurity.createToken(user, organizerName, issuer, tokenExpireMillis, secretKey);
         ctx.status(HttpStatus.OK).json(new UserLoginDTOResponse(token, user));
     }
 

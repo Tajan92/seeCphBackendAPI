@@ -52,4 +52,8 @@ public class SecurityService {
         user.changePassword(dto.newPassword());
         userDAO.update(user);
     }
+
+    public String getOrganizerName(int userId) {
+        return userDAO.readById(userId) instanceof Organizer organizer ? organizer.getOrganizerName() : null;
+    }
 }

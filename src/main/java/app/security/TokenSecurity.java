@@ -4,26 +4,35 @@ import app.dto.user.UserDTOResponse;
 import app.enums.UserRole;
 import app.exceptions.SecurityValidationException;
 import com.auth0.jwt.JWT;
+import com.auth0.jwt.JWTCreator;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import java.time.Instant;
 
 public class TokenSecurity {
-    public String createToken(UserDTOResponse user, String issuer, long expirationTime, String secret) {
-        if (expirationTime <= 0 || issuer == null || issuer.isBlank()) {
+    public String createToken(UserDTOResponse user, String organizerName, String issuer, long expirationTime, String secret) {
+        if (issuer == null || issuer.isBlank() || expirationTime <= 0) {
             throw new IllegalArgumentException("Issuer and positive expiration are required");
         }
         Instant now = Instant.now();
-        return JWT.create()
+        JWTCreator.Builder builder = JWT.create()
                 .withIssuer(issuer)
                 .withSubject(String.valueOf(user.id()))
-                .withClaim("email", user.email())
                 .withClaim("name", user.name())
                 .withClaim("role", user.userRole().name())
                 .withIssuedAt(now)
-                .withExpiresAt(now.plusMillis(expirationTime))
-                .sign(signingAlgorithm(secret));
+                .withExpiresAt(now.plusMillis(expirationTime));
+
+        if (organizerName != null) {
+            builder.withClaim("organizerName", organizerName);
+        }
+        return builder.sign(signingAlgorithm(secret));
+    }
+
+    // Keeps the old calls working (no organizer name)
+    public String createToken(UserDTOResponse user, String issuer, long expirationTime, String secret) {
+        return createToken(user, null, issuer, expirationTime, secret);
     }
 
     public UserDTOResponse verifyAndGetUser(String token, String issuer, String secret) {
@@ -31,7 +40,6 @@ public class TokenSecurity {
             DecodedJWT jwt = JWT.require(signingAlgorithm(secret))
                     .withIssuer(issuer)
                     .withClaimPresence("exp")
-                    .withClaimPresence("email")
                     .withClaimPresence("role")
                     .build()
                     .verify(token);
@@ -42,8 +50,8 @@ public class TokenSecurity {
             return new UserDTOResponse(
                     id,
                     jwt.getClaim("name").asString(),
-                    jwt.getClaim("email").asString(),
-                    null, // phone is not stored in the token
+                    null,
+                    null,
                     role);
 
         } catch (JWTVerificationException | IllegalArgumentException | NullPointerException e) {
