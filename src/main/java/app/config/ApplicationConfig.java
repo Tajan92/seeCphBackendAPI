@@ -43,7 +43,7 @@ public class ApplicationConfig implements EndpointGroup {
 
         // Services
         AddressService addressService = new AddressService(addressDAO);
-        UserService userService = new UserService(userDAO);
+        UserService userService = new UserService(userDAO, eventDAO);
         EventService eventService = new EventService(eventDAO, addressService, userDAO);
         AdvertService advertService = new AdvertService(advertDAO, userDAO, eventDAO);
         SecurityService securityService = new SecurityService(userDAO);

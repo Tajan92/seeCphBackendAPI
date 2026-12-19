@@ -1,5 +1,6 @@
 package app.service;
 
+import app.dao.EventDAO;
 import app.dao.UserDAO;
 import app.dto.event.EventDTOResponse;
 import app.dto.user.*;
@@ -18,11 +19,13 @@ import java.util.List;
 
 public class UserService {
     private final UserDAO userDAO;
+    private final EventDAO eventDAO;
     private final UserConverter userConverter;
     private final EventConverter eventConverter;
 
-    public UserService(UserDAO userDAO) {
+    public UserService(UserDAO userDAO, EventDAO eventDAO) {
         this.userDAO = userDAO;
+        this.eventDAO = eventDAO;
         this.userConverter = new UserConverter();
         this.eventConverter = new EventConverter();
     }
@@ -100,7 +103,13 @@ public class UserService {
 
     public void deleteById(int id) {
         User user = userDAO.readById(id);
-        userDAO.delete(user);
+
+        if (user instanceof Organizer) {
+            for (Event event : eventDAO.readEventsByUserId(id, 1, Integer.MAX_VALUE)) {
+                eventDAO.delete(event);
+            }
+        }
+        userDAO.delete(userDAO.readById(id));
     }
 
     public void deleteOwnAccount(int id) {

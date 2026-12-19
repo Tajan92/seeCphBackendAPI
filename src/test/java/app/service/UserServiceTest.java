@@ -1,6 +1,7 @@
 package app.service;
 
 import app.config.HibernateTestConfig;
+import app.dao.EventDAO;
 import app.dao.UserDAO;
 import app.dto.user.OrganizerDTORequest;
 import app.dto.user.OrganizerDTOResponse;
@@ -26,17 +27,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class UserServiceTest {
     private EntityManagerFactory emf;
     private UserDAO userDAO;
+    private EventDAO eventDAO;
     private UserService userService;
 
     @BeforeAll
     void setUpAll() {
         emf = HibernateTestConfig.getEntityManagerFactory();
         userDAO = new UserDAO(emf);
+        eventDAO = new EventDAO(emf);
     }
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userDAO);
+        userService = new UserService(userDAO, eventDAO);
     }
 
     @Test

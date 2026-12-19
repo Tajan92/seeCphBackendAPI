@@ -758,4 +758,41 @@ public class EventControllerRestAssuredTest {
                 .then()
                 .statusCode(403);
     }
+
+    @Test
+    void deleteOrganizerWithEventsAsAdmin() {
+        createEvent(organizerToken);
+        int organizerId = userMap.get("organizer2").getUserId();
+
+        given()
+                .header("Authorization", "Bearer " + adminToken)
+                .when()
+                .delete("/users/" + organizerId)
+                .then()
+                .statusCode(204);
+
+        assertEventCount(2);
+    }
+
+    @Test
+    void deleteEventWithAdvertAsAdmin() {
+        int eventId = createEvent(organizerToken);
+
+        given()
+                .header("Authorization", "Bearer " + organizerToken)
+                .contentType(ContentType.JSON)
+                .body(Map.of("eventId", eventId, "addPlacement", "FRONTPAGE_HIGHLIGHT",
+                        "startDate", "2027-01-05", "endDate", "2027-01-06"))
+                .when()
+                .post("/adverts")
+                .then()
+                .statusCode(201);
+
+        given()
+                .header("Authorization", "Bearer " + adminToken)
+                .when()
+                .delete("/events/" + eventId)
+                .then()
+                .statusCode(204);
+    }
 }

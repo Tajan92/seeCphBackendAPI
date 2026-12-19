@@ -1,14 +1,17 @@
 package app.dao;
 
+import app.entities.Advert;
 import app.entities.Event;
 import app.enums.AddPlacement;
 import app.enums.EventCategory;
 import app.enums.MainCategory;
 import app.enums.SourceProvider;
 import app.exceptions.DatabaseException;
+import app.exceptions.DatabaseIdException;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 public class EventDAO extends GenericDAO<Event> {
@@ -183,6 +186,37 @@ public class EventDAO extends GenericDAO<Event> {
                     .getResultList();
         } catch (PersistenceException e) {
             throw new DatabaseException("Failed to read event areas", e);
+        }
+    }
+    @Override
+    public void delete(Event entity) {
+        if (entity == null || entity.getId() == null) {
+            throw new DatabaseIdException("Event id is required for deleting");
+        }
+        try (EntityManager em = emf.createEntityManager()) {
+            Event managed = em.find(Event.class, entity.getId());
+            if (managed == null) {
+                throw new DatabaseIdException("Event not found with id: " + entity.getId());
+            }
+            em.getTransaction().begin();
+            try {
+                for (Advert advert : new ArrayList<>(managed.getAdverts())) {
+                    if (advert.getOrganizer() != null && advert.getOrganizer().getAdverts() != null) {
+                        advert.getOrganizer().getAdverts().remove(advert);
+                    }
+                    if (advert.getAdmin() != null && advert.getAdmin().getAdverts() != null) {
+                        advert.getAdmin().getAdverts().remove(advert);
+                    }
+                    em.remove(advert);
+                }
+                em.remove(managed);
+                em.getTransaction().commit();
+            } catch (RuntimeException e) {
+                if (em.getTransaction().isActive()) {
+                    em.getTransaction().rollback();
+                }
+                throw new DatabaseException("Delete Event failed", e);
+            }
         }
     }
 }
