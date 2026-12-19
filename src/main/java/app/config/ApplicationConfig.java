@@ -126,7 +126,7 @@ public class ApplicationConfig implements EndpointGroup {
         });
 
         app.exception(DatabaseException.class, (e, ctx) -> {
-            log.warn("Database Error: {}", e.getMessage());
+            log.warn("Database Error: {}", e.getMessage(), e);
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR).json(Map.of("error", "An unexpected internal server error occurred"));
         });
 
