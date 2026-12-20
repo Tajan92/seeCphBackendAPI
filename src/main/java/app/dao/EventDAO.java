@@ -12,6 +12,7 @@ import jakarta.persistence.*;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class EventDAO extends GenericDAO<Event> {
@@ -129,7 +130,8 @@ public class EventDAO extends GenericDAO<Event> {
                 + " OR LOWER(e.description) LIKE :search"
                 + " OR LOWER(l.address) LIKE :search"
                 + " OR LOWER(l.city) LIKE :search"
-                + " OR l.postalCode LIKE :search)");
+                + " OR l.postalCode LIKE :search)"
+                + " OR e.category IN :searchCategories)");
         return jpql.toString();
     }
 
@@ -140,6 +142,11 @@ public class EventDAO extends GenericDAO<Event> {
         if (endDate != null) query.setParameter("endDate", endDate);
         if (postalCode != null && !postalCode.isBlank()) query.setParameter("postalCode", postalCode.trim());
         if (search != null && !search.isBlank()) query.setParameter("search", "%" + search.trim().toLowerCase() + "%");
+        if (search != null && !search.isBlank()) {
+            String text = search.trim().toLowerCase();
+            query.setParameter("search", "%" + text + "%");
+            query.setParameter("searchCategories", categoriesMatching(text));
+        }
         if (city != null && !city.isBlank()) query.setParameter("city", city.trim().toLowerCase());
     }
 
@@ -218,5 +225,12 @@ public class EventDAO extends GenericDAO<Event> {
                 throw new DatabaseException("Delete Event failed", e);
             }
         }
+    }
+
+    private static List<EventCategory> categoriesMatching(String text) {
+        List<EventCategory> matches = Arrays.stream(EventCategory.values())
+                .filter(c -> c.getLabel().toLowerCase().contains(text))
+                .toList();
+        return matches.isEmpty() ? List.of(EventCategory.OTHERS) : matches;
     }
 }
